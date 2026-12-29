@@ -1,0 +1,27 @@
+{
+  "name": "حلواني روشية | Roshe Pastry",
+  "short_name": "روشية",
+  "description": "مخبز وحلواني — جميع أنواع الحلويات الشرقية والغربية والمخبوزات والنواعم والتورت — بيلا",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F0F0F",
+  "theme_color": "#0F0F0F",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
