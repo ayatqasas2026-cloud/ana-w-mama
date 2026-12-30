@@ -1,27 +1,38 @@
 {
-  "name": "حلواني روشية | Roshe Pastry",
-  "short_name": "روشية",
-  "description": "مخبز وحلواني — جميع أنواع الحلويات الشرقية والغربية والمخبوزات والنواعم والتورت — بيلا",
+  "id": "./",
+  "name": "Ana w Mama | أنا وماما",
+  "short_name": "أنا وماما",
+  "description": "العاشر من رمضان - مجاورة 18 - بجوار وونز كافيه على الطريق",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0F0F0F",
-  "theme_color": "#0F0F0F",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
   "dir": "rtl",
   "lang": "ar",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "icons": [
     {
-      "src": "./logo.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./logo.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
