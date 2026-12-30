@@ -5680,6 +5680,36 @@ display: flex;
       }
     }
     /* === SURGICAL SCROLL STABILITY V3 END === */
+
+    /* Image aspect/cover hardening for zero CLS at 360px+ */
+    .product-media img,
+    .bundle-card-media img,
+    .cross-sell-thumb img,
+    .cart-thumb img,
+    .qv-media-box img,
+    .flash-mini-thumb img,
+    .recent-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .fatal-fallback-banner {
+      margin: 10px 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #FFF3F3;
+      border: 1px solid #FCA5A5;
+      color: #7F1D1D;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
 </style>
 </head>
 <body>
@@ -5698,7 +5728,7 @@ display: flex;
       <div class="header-top-row">
         <div class="brand-cluster">
           <div class="brand-crest">
-            <img id="headerLogoImg" class="hidden" alt="شعار أنا وماما" />
+            <img id="headerLogoImg" class="hidden" alt="شعار أنا وماما" referrerpolicy="no-referrer" decoding="async" onerror="this.onerror=null;this.classList.add('hidden');this.removeAttribute('src');var fb=document.getElementById('headerLogoFallback');if(fb)fb.classList.remove('hidden');" />
             <div id="headerLogoFallback" aria-hidden="true">
               <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
                 <rect x="3" y="3" width="58" height="58" rx="30" fill="#FFFFFF" stroke="#8A6B20" stroke-width="2.2" />
@@ -5799,7 +5829,7 @@ display: flex;
             </svg>
             <span>أنا وماما</span>
           </div>
-          <img id="heroBannerImg" class="hero-banner-img hidden" alt="تجهيز العرائس والمفروشات" decoding="async" onerror="this.onerror=null;this.classList.add('hidden');this.removeAttribute('src');" />
+          <img id="heroBannerImg" class="hero-banner-img hidden" alt="تجهيز العرائس والمفروشات" referrerpolicy="no-referrer" decoding="async" onerror="this.onerror=null;this.classList.add('hidden');this.removeAttribute('src');" />
         </div>
       </div>
 
@@ -6249,14 +6279,46 @@ display: flex;
     (function () {
       "use strict";
 
-      /* Global Non-Blocking Diagnostic Error Logging (console only, no shopper alert) */
+      /* Global Non-Blocking Diagnostic Error Logging + White-Screen Fallback */
+      function showFatalFallbackBanner(msg) {
+        try {
+          if (document.getElementById("fatalFallbackBanner")) return;
+          if (!document.body) return;
+          const bar = document.createElement("div");
+          bar.id = "fatalFallbackBanner";
+          bar.className = "fatal-fallback-banner";
+          bar.setAttribute("role", "alert");
+          const text = document.createElement("span");
+          text.textContent = msg || "حدث خطأ غير متوقع في المتجر — يمكنك إعادة المحاولة دون فقدان بياناتك.";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sync-retry-btn";
+          btn.textContent = "إعادة التحميل";
+          btn.addEventListener("click", () => {
+            try { window.location.reload(); } catch (_e) {}
+          });
+          bar.appendChild(text);
+          bar.appendChild(btn);
+          const header = document.querySelector(".site-header");
+          if (header && header.parentNode) {
+            header.parentNode.insertBefore(bar, header.nextSibling);
+          } else {
+            document.body.insertBefore(bar, document.body.firstChild);
+          }
+        } catch (_e) {}
+      }
+
       window.onerror = function (message, source, lineno, colno, error) {
         console.error("Ana w Mama runtime error:", { message, source, lineno, colno, error });
+        const grid = document.getElementById("productsGrid");
+        if (!grid || !grid.children.length) {
+          showFatalFallbackBanner("حدث خطأ غير متوقع أثناء تحميل المتجر — اضغطي إعادة التحميل.");
+        }
         return false;
       };
-      window.addEventListener("unhandledrejection", (event) => {
+      window.onunhandledrejection = function (event) {
         console.error("Ana w Mama unhandled rejection:", event && event.reason);
-      });
+      };
 
       const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzdaleRtTtySmcBmPChXuQTrWz_CQzag0l36wNH1edBEYNM3dJwyOxb-bFwIAvcqiiCEA/exec";
 
@@ -6538,15 +6600,17 @@ display: flex;
         const raw = String(url || "").trim();
         if (!raw) return "";
         if (/[\u0000-\u001F\u007F]/.test(raw)) return "";
+        if (/^(?:javascript|data|blob|vbscript):/i.test(raw)) return "";
         if (raw.startsWith("//")) return "";
         if (raw.startsWith("./")) {
           if (raw.includes("..")) return "";
           return raw;
         }
+        // Accept full HTTPS/HTTP URLs including Google Drive lh3.googleusercontent.com/d/... without requiring file extensions
         if (/^https?:\/\//i.test(raw)) {
           try {
             const parsed = new URL(raw);
-            if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+            if (parsed.protocol === "https:" || parsed.protocol === "http:") {
               return raw;
             }
           } catch (_e) {
@@ -6676,10 +6740,10 @@ display: flex;
       function createTextMediaCardHtml(categoryLabel, _specLabel) {
         return `
           <div class="svg-fallback-frame" aria-hidden="true">
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="6" y="8" width="36" height="32" rx="6" />
-              <path d="M14 26l7-7 6 6 4-4 7 7" />
-              <circle cx="18" cy="18" r="3" />
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="6" y="6" width="52" height="52" rx="14" fill="#FFFFFF" stroke="#BF5600" stroke-width="2.5" />
+              <path d="M16 30 L32 16 L48 30" stroke="#BF5600" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="32" y="45" text-anchor="middle" fill="#1F242E" font-family="Cairo, Arial, sans-serif" font-weight="800" font-size="14">A&amp;M</text>
             </svg>
             <span class="svg-fallback-label">${escapeHtml(categoryLabel || "أنا وماما")}</span>
           </div>
@@ -6694,6 +6758,7 @@ display: flex;
           <img
             src="${escapeHtml(safe)}"
             alt="${escapeHtml(altName)}"
+            referrerpolicy="no-referrer"
             loading="lazy"
             decoding="async"
             onerror="this.onerror=null; this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex';"
@@ -6828,12 +6893,17 @@ display: flex;
         return Boolean(data && typeof data === "object" && (data.ok === true || data.success === true));
       }
 
+      function clampCartQty(val) {
+        const n = Math.floor(Number(val) || 1);
+        if (!Number.isFinite(n) || n < 1) return 1;
+        return n > 99 ? 99 : n;
+      }
+
       function buildAppsScriptFetchOpts(extraOpts) {
         return Object.assign(
           {
             mode: "cors",
             credentials: "omit",
-            cache: "no-store",
             redirect: "follow",
           },
           extraOpts || {}
@@ -6848,7 +6918,7 @@ display: flex;
           Object.assign(
             {
               method: "POST",
-              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              headers: { "Content-Type": "text/plain;charset=UTF-8" },
               body: JSON.stringify(payload),
             },
             extraFetchOpts || {}
@@ -6858,7 +6928,7 @@ display: flex;
         const res = await fetchWithTimeout(
           state.scriptUrl,
           opts,
-          timeoutMs || 25000
+          timeoutMs || 20000
         );
         const data = await parseJsonResponse(res, actionLabel);
         if (!isApiSuccess(data)) {
@@ -7062,25 +7132,27 @@ display: flex;
         try {
           if ("serviceWorker" in navigator && /^https?:$/i.test(window.location.protocol)) {
             window.addEventListener("load", () => {
-              navigator.serviceWorker.register("./sw.js").then((reg) => {
-                if (!reg) return;
-                reg.addEventListener("updatefound", () => {
-                  const newWorker = reg.installing;
-                  if (!newWorker) return;
-                  newWorker.addEventListener("statechange", () => {
-                    if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
-                      try {
-                        newWorker.postMessage({ type: "SKIP_WAITING" });
-                      } catch (_e) {}
-                    }
+              try {
+                navigator.serviceWorker.register("./sw.js").then((reg) => {
+                  if (!reg) return;
+                  reg.addEventListener("updatefound", () => {
+                    const newWorker = reg.installing;
+                    if (!newWorker) return;
+                    newWorker.addEventListener("statechange", () => {
+                      if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                        try {
+                          newWorker.postMessage({ type: "SKIP_WAITING" });
+                        } catch (_e) {}
+                      }
+                    });
                   });
-                });
-                if (reg.waiting && navigator.serviceWorker.controller) {
-                  try {
-                    reg.waiting.postMessage({ type: "SKIP_WAITING" });
-                  } catch (_e) {}
-                }
-              }).catch(() => {});
+                  if (reg.waiting && navigator.serviceWorker.controller) {
+                    try {
+                      reg.waiting.postMessage({ type: "SKIP_WAITING" });
+                    } catch (_e) {}
+                  }
+                }).catch(() => {});
+              } catch (_swErr) {}
             });
           }
         } catch (_err) {}
@@ -7174,8 +7246,8 @@ display: flex;
 
       async function fetchLiveStoreData() {
         if (!isLiveApiEnabled()) {
-          el.dataModeLabel.textContent = "كتالوج العرض الفوري";
-          if (el.syncRetryBtn) el.syncRetryBtn.classList.add("hidden");
+          el.dataModeLabel.textContent = "يتم عرض البيانات المحفوظة مؤقتاً — تعذّر الاتصال بالسيرفر";
+          if (el.syncRetryBtn) el.syncRetryBtn.classList.remove("hidden");
           return;
         }
 
@@ -7183,24 +7255,22 @@ display: flex;
         if (el.syncRetryBtn) el.syncRetryBtn.classList.add("hidden");
         try {
           const sep = state.scriptUrl.indexOf("?") === -1 ? "?" : "&";
-          const url = `${state.scriptUrl}${sep}action=getStoreData`;
+          const url = `${state.scriptUrl}${sep}action=getStoreData&_ts=${Date.now()}`;
           const fetchOpts = buildAppsScriptFetchOpts();
           let res;
           try {
-            res = await fetchWithTimeout(url, fetchOpts, 25000);
-          } catch (firstErr) {
-            if (firstErr && firstErr.name === "TypeError") {
-              await new Promise((resolve) => setTimeout(resolve, 450));
-              res = await fetchWithTimeout(url, fetchOpts, 25000);
-            } else {
-              throw firstErr;
-            }
+            res = await fetchWithTimeout(url, fetchOpts, 20000);
+          } catch (_firstErr) {
+            await new Promise((resolve) => setTimeout(resolve, 450));
+            res = await fetchWithTimeout(url, fetchOpts, 20000);
           }
           const data = await parseJsonResponse(res, "تحميل بيانات المتجر");
           if (isApiSuccess(data) && Array.isArray(data.products)) {
+            const prevVer = state.catalogVersion ? String(state.catalogVersion) : "";
+            const nextVer = data.catalogVersion !== undefined ? String(data.catalogVersion) : prevVer;
+            const versionChanged = Boolean(nextVer && prevVer && nextVer !== prevVer);
             state.products = data.products.length > 0 ? data.products : FALLBACK_PRODUCTS.slice();
             state.settings = Object.assign({}, FALLBACK_SETTINGS, data.settings || {});
-            const nextVer = data.catalogVersion !== undefined ? String(data.catalogVersion) : state.catalogVersion;
             state.catalogVersion = nextVer;
             safeSetStorage(
               CACHE_KEY,
@@ -7222,13 +7292,16 @@ display: flex;
               updateCheckoutSummary();
               el.dataModeLabel.textContent = "محدّث لحظياً ✓";
               if (el.syncRetryBtn) el.syncRetryBtn.classList.add("hidden");
+              if (versionChanged) {
+                showToast("تم تحديث الكتالوج والأسعار من المتجر", "info");
+              }
             });
           } else {
-            el.dataModeLabel.textContent = "تعذر تحديث المتجر";
+            el.dataModeLabel.textContent = "يتم عرض البيانات المحفوظة مؤقتاً — تعذّر الاتصال بالسيرفر";
             if (el.syncRetryBtn) el.syncRetryBtn.classList.remove("hidden");
           }
         } catch (_err) {
-          el.dataModeLabel.textContent = "وضع العرض المحلي";
+          el.dataModeLabel.textContent = "يتم عرض البيانات المحفوظة مؤقتاً — تعذّر الاتصال بالسيرفر";
           if (el.syncRetryBtn) el.syncRetryBtn.classList.remove("hidden");
         }
       }
@@ -7240,7 +7313,7 @@ display: flex;
         try {
           const sep = state.scriptUrl.indexOf("?") === -1 ? "?" : "&";
           const res = await fetchWithTimeout(
-            `${state.scriptUrl}${sep}action=getVersion`,
+            `${state.scriptUrl}${sep}action=getVersion&_ts=${Date.now()}`,
             buildAppsScriptFetchOpts(),
             8000
           );
@@ -7979,8 +8052,12 @@ display: flex;
         }
       });
       el.qvPlusBtn.addEventListener("click", () => {
-        state.quickViewQty++;
-        el.qvQtyVal.textContent = String(state.quickViewQty);
+        if (state.quickViewQty < 99) {
+          state.quickViewQty = clampCartQty(state.quickViewQty + 1);
+          el.qvQtyVal.textContent = String(state.quickViewQty);
+        } else {
+          showToast("الحد الأقصى للكمية هو 99 قطعة لكل صنف", "info");
+        }
       });
 
       /* ======================================================================
@@ -7993,9 +8070,9 @@ display: flex;
           if (!raw) return;
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            state.cart = parsed.filter(
-              (item) => item && item.id && toPiasters(item.price) > 0 && Math.floor(Number(item.quantity) || 0) > 0
-            );
+            state.cart = parsed
+              .filter((item) => item && item.id && toPiasters(item.price) > 0 && Math.floor(Number(item.quantity) || 0) > 0)
+              .map((item) => Object.assign({}, item, { quantity: clampCartQty(item.quantity) }));
           }
         } catch (err) {
           state.cart = [];
@@ -8075,11 +8152,15 @@ display: flex;
         if (priceP <= 0 || !toBool(product.inStock, true)) return false;
 
         const cleanPrice = fromPiasters(priceP);
-        const addQty = Math.max(1, Math.floor(Number(qty) || 1));
+        const addQty = clampCartQty(qty);
 
         const existing = state.cart.find((i) => String(i.id) === String(product.id));
         if (existing) {
-          existing.quantity = Math.max(1, Math.floor(Number(existing.quantity) || 1)) + addQty;
+          const nextQty = clampCartQty(clampCartQty(existing.quantity) + addQty);
+          if (nextQty === 99 && clampCartQty(existing.quantity) === 99) {
+            showToast("الحد الأقصى للكمية هو 99 قطعة لكل صنف", "info");
+          }
+          existing.quantity = nextQty;
           existing.price = cleanPrice;
           existing.name = product.name;
           existing.imageUrl = product.imageUrl || "";
@@ -8219,7 +8300,13 @@ display: flex;
         if (!item) return;
 
         if (e.target.closest(".js-qty-plus")) {
-          item.quantity = Math.max(1, Math.floor(Number(item.quantity) || 1)) + 1;
+          const curQty = clampCartQty(item.quantity);
+          if (curQty >= 99) {
+            item.quantity = 99;
+            showToast("الحد الأقصى للكمية هو 99 قطعة لكل صنف", "info");
+          } else {
+            item.quantity = curQty + 1;
+          }
         } else if (e.target.closest(".js-qty-minus")) {
           if (item.quantity > 1) {
             item.quantity = Math.floor(Number(item.quantity)) - 1;
@@ -8579,7 +8666,7 @@ display: flex;
         }
         const sep = state.scriptUrl.indexOf("?") === -1 ? "?" : "&";
         const res = await fetchWithTimeout(
-          `${state.scriptUrl}${sep}action=getLoyalty&phone=${encodeURIComponent(phone)}`,
+          `${state.scriptUrl}${sep}action=getLoyalty&phone=${encodeURIComponent(phone)}&_ts=${Date.now()}`,
           buildAppsScriptFetchOpts(),
           25000
         );
@@ -8590,9 +8677,22 @@ display: flex;
         const enabledFromServer = data.loyaltyEnabled !== undefined
           ? toBool(data.loyaltyEnabled, isLoyaltyEnabled())
           : isLoyaltyEnabled();
+        let customerObj = data.customer || null;
+        if (!customerObj && (data.found !== undefined || data.points !== undefined)) {
+          const isFound = data.found !== undefined ? toBool(data.found, false) : true;
+          customerObj = isFound
+            ? {
+                exists: true,
+                points: parseSafeNonNegativeInt(data.points, 0),
+                totalSpent: parseSafeNonNegativeNumber(data.totalSpent, 0),
+                ordersCount: parseSafeNonNegativeInt(data.ordersCount, 0),
+                updatedAt: data.updatedAt || "",
+              }
+            : { exists: false, points: 0, totalSpent: 0, ordersCount: 0, updatedAt: "" };
+        }
         return {
           loyaltyEnabled: enabledFromServer,
-          customer: data.customer || null,
+          customer: customerObj,
         };
       }
 
@@ -8763,9 +8863,23 @@ display: flex;
         } catch (_e) {}
       }
 
+      function generateUniqueClientOrderId() {
+        try {
+          if (window.crypto && typeof window.crypto.randomUUID === "function") {
+            return "AMO-" + window.crypto.randomUUID();
+          }
+          if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+            const bytes = new Uint8Array(12);
+            window.crypto.getRandomValues(bytes);
+            return "AMO-" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+          }
+        } catch (_e) {}
+        return "AMO-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+      }
+
       function getStableClientOrderId(fingerprint) {
         if (!state.clientOrderId || state.checkoutDraftFingerprint !== fingerprint) {
-          state.clientOrderId = "AMO-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+          state.clientOrderId = generateUniqueClientOrderId();
           state.checkoutDraftFingerprint = fingerprint;
           saveCheckoutDraft();
         }
@@ -8941,19 +9055,12 @@ display: flex;
           return;
         }
 
-        const calc = computeLoyaltyRedemption();
-        const subtotal = fromPiasters(calc.subtotalPiasters);
-        const itemsSnapshot = state.cart.map((item) => ({
-          id: item.id,
-          name: item.name,
-          price: fromPiasters(toPiasters(item.price)),
-          quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
-        }));
-
-        state.isSubmittingOrder = true;
-        el.submitOrderBtn.disabled = true;
-        el.submitOrderBtn.setAttribute("aria-busy", "true");
-        el.submitOrderBtn.textContent = "جاري تأكيد الطلب...";
+        const invalidPriceItems = state.cart.filter((item) => !item || toPiasters(item.price) <= 0);
+        if (invalidPriceItems.length > 0) {
+          reconcileCartPrices();
+          showToast("توجد أصناف غير مسعّرة أو غير متوفرة في السلة، يرجى المراجعة", "error");
+          return;
+        }
 
         const manualMapVal = el.custMapUrlInput ? el.custMapUrlInput.value.trim() : "";
         if (manualMapVal && !isSafeGoogleMapsUrl(manualMapVal)) {
@@ -8965,14 +9072,32 @@ display: flex;
           ? manualMapVal
           : (isSafeGoogleMapsUrl(state.gpsLocationUrl) ? state.gpsLocationUrl : "");
 
+        const calc = computeLoyaltyRedemption();
+        const subtotal = fromPiasters(calc.subtotalPiasters);
+        const itemsSnapshot = state.cart.map((item) => ({
+          id: item.id,
+          name: item.name,
+          price: fromPiasters(toPiasters(item.price)),
+          quantity: clampCartQty(item.quantity),
+        }));
+
+        state.isSubmittingOrder = true;
+        el.submitOrderBtn.disabled = true;
+        el.submitOrderBtn.setAttribute("aria-busy", "true");
+        el.submitOrderBtn.textContent = "جاري تأكيد الطلب...";
+
         try {
-          let orderId = "AM-" + Date.now().toString().slice(-6);
+          if (!isLiveApiEnabled()) {
+            throw new Error("تعذّر الاتصال بخادم المتجر حالياً — لم يتم تسجيل الطلب بعد. يرجى المحاولة مجدداً.");
+          }
+
+          let orderId = "";
           let finalSubtotal = subtotal;
           let finalPointsRedeemed = calc.pointsRedeemed;
           let finalDiscountAmount = calc.discountAmount;
           let finalOrderTotal = calc.finalTotal;
-          let earnedPoints = computeExpectedEarnedPoints(calc.finalTotalPiasters);
-          let newBalance = earnedPoints;
+          let earnedPoints = 0;
+          let newBalance = 0;
           let pointsPending = isLoyaltyEarnOnlyOnDelivered();
           let isDuplicate = false;
           let calcSummary = "";
@@ -8984,29 +9109,39 @@ display: flex;
           });
           const clientOrderId = getStableClientOrderId(orderFp);
 
-          if (isLiveApiEnabled()) {
-            const res = await apiPost({
-              action: "submitOrder",
-              clientOrderId: clientOrderId,
-              customerName: customerName,
-              phone: phone,
-              address: address,
-              locationUrl: safeLocUrl,
-              paymentMethod: paymentMethod,
-              items: orderItemsPayload,
-              pointsRedeemed: calc.pointsRedeemed,
-            }, 25000);
-            orderId = res.orderId || orderId;
-            if (res.subtotal !== undefined && Number.isFinite(Number(res.subtotal))) finalSubtotal = fromPiasters(toPiasters(res.subtotal));
-            if (res.pointsRedeemed !== undefined && Number.isFinite(Number(res.pointsRedeemed))) finalPointsRedeemed = parseSafeNonNegativeInt(res.pointsRedeemed, finalPointsRedeemed);
-            if (res.discountAmount !== undefined && Number.isFinite(Number(res.discountAmount))) finalDiscountAmount = fromPiasters(toPiasters(res.discountAmount));
-            if (res.finalTotal !== undefined && Number.isFinite(Number(res.finalTotal))) finalOrderTotal = fromPiasters(toPiasters(res.finalTotal));
-            earnedPoints = res.earnedPoints !== undefined ? parseSafeNonNegativeInt(res.earnedPoints, 0) : earnedPoints;
-            newBalance = res.newPointsBalance !== undefined ? parseSafeNonNegativeInt(res.newPointsBalance, earnedPoints) : earnedPoints;
-            pointsPending = res.pointsPending !== undefined ? res.pointsPending === true : isLoyaltyEarnOnlyOnDelivered();
-            isDuplicate = res.duplicate === true;
-            calcSummary = res.calculationSummary ? String(res.calculationSummary) : "";
+          const res = await apiPost({
+            action: "submitOrder",
+            clientOrderId: clientOrderId,
+            customerName: customerName,
+            phone: phone,
+            address: address,
+            locationUrl: safeLocUrl,
+            paymentMethod: paymentMethod,
+            items: orderItemsPayload,
+            pointsRedeemed: calc.pointsRedeemed,
+          }, 20000);
+
+          if (!res || res.ok !== true) {
+            throw new Error((res && (res.error || res.message)) ? (res.error || res.message) : "لم يؤكد الخادم تسجيل الطلب — يرجى المحاولة مرة أخرى.");
           }
+          const serverOrderId = String(res.orderId || "").trim();
+          const serverFinalTotalRaw = res.finalTotal;
+          if (!serverOrderId || serverFinalTotalRaw === undefined || serverFinalTotalRaw === null || serverFinalTotalRaw === "" || !Number.isFinite(Number(serverFinalTotalRaw))) {
+            throw new Error("استجابة الخادم ناقصة (رقم الطلب أو الإجمالي النهائي غير مؤكد) — احتفظنا بسلتكِ، يرجى إعادة المحاولة.");
+          }
+
+          orderId = serverOrderId;
+          finalOrderTotal = fromPiasters(toPiasters(serverFinalTotalRaw));
+          if (res.subtotal !== undefined && Number.isFinite(Number(res.subtotal))) finalSubtotal = fromPiasters(toPiasters(res.subtotal));
+          const rawRedeemed = res.pointsRedeemed !== undefined ? res.pointsRedeemed : res.pointRedeemed;
+          if (rawRedeemed !== undefined && Number.isFinite(Number(rawRedeemed))) finalPointsRedeemed = parseSafeNonNegativeInt(rawRedeemed, finalPointsRedeemed);
+          if (res.discountAmount !== undefined && Number.isFinite(Number(res.discountAmount))) finalDiscountAmount = fromPiasters(toPiasters(res.discountAmount));
+          const rawEarned = res.earnedPoints !== undefined ? res.earnedPoints : res.earnPoints;
+          earnedPoints = rawEarned !== undefined ? parseSafeNonNegativeInt(rawEarned, 0) : 0;
+          newBalance = res.newPointsBalance !== undefined ? parseSafeNonNegativeInt(res.newPointsBalance, earnedPoints) : earnedPoints;
+          pointsPending = res.pointsPending !== undefined ? res.pointsPending === true : isLoyaltyEarnOnlyOnDelivered();
+          isDuplicate = res.duplicate === true;
+          calcSummary = res.calculationSummary ? String(res.calculationSummary) : `الإجمالي المعتمد من الخادم: ${formatPrice(finalOrderTotal)} ج.م`;
 
           const receipt = buildWhatsappReceipt({
             orderId: orderId,
@@ -10940,7 +11075,7 @@ display: flex;
 
       function readJsonIdList(storageKey) {
         try {
-          const raw = window.localStorage.getItem(storageKey);
+          const raw = safeGetStorage(storageKey);
           if (!raw) return [];
           const parsed = JSON.parse(raw);
           return Array.isArray(parsed) ? parsed.map((x) => String(x)).filter(Boolean) : [];
@@ -10951,7 +11086,7 @@ display: flex;
 
       function writeJsonIdList(storageKey, list) {
         try {
-          window.localStorage.setItem(storageKey, JSON.stringify(list));
+          safeSetStorage(storageKey, JSON.stringify(list));
         } catch (_e) {
           // Ignore storage quota / privacy mode errors
         }
